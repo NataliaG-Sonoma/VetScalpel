@@ -24,16 +24,25 @@
         // Quote validity
         quoteValidDays: 30,  // Quote expires after 30 days
         
-        // Rates (Updated per Medical Vertical Pricing Reference, September 2026)
-        rateTier1: 10.00,    // $10,000 - $20,000
-        rateTier2: 9.75,     // $20,001 - $30,000
-        rateTier3: 9.25,     // $30,001 - $40,000
-        rateTier4: 8.75,     // $40,001 - $70,000
-        rateTier5: 7.95,     // $70,001 - $150,000
-        rateTier6: 7.75,     // $150,001 - $300,000
-        rateTier7: 7.50,     // $300,000+
-        
-        docFee: 295,
+        // Rates (Nov 25, 2026 - 6.30% buy rate). Tier based on pre-tax CAD equipment + warranty (doc fee not financed).
+        // Base rates apply to 48-72 month terms; 24/36 months add termAdjustments below.
+        // Dec 11, 2026: includes recovery of Kerry's gift card ($150 / $200 / $300 / $400 / $500)
+        rateTier1: 10.45,    // $10,000 - $20,000
+        rateTier2: 10.20,    // $20,001 - $30,000
+        rateTier3: 9.70,     // $30,001 - $40,000
+        rateTier4: 9.20,     // $40,001 - $70,000
+        rateTier5: 8.30,     // $70,001 - $150,000
+        rateTier6: 8.00,     // $150,001 - $300,000
+        rateTier7: 7.75,     // $300,000+
+
+        termAdjustments: { 24: 0.25, 36: 0.25, 48: 0, 60: 0, 72: 0 },
+
+        // Doc fee is charged with the first payment (not financed). Tiered by financed amount.
+        docFeeTiers: [
+            { maxAmount: 24999.99, fee: 295 },   // Under $25,000
+            { maxAmount: 49999.99, fee: 350 },   // $25,000 - $49,999
+            { maxAmount: Infinity, fee: 400 }    // $50,000+
+        ],
         purchaseOption: 100      // Lease buyout / residual at end of term - matches medical vertical standard
     };
     // ========== END SETTINGS ==========
@@ -245,14 +254,20 @@
         });
     }
     
-    function getRate(amount) {
-        if (amount <= 20000) return SETTINGS.rateTier1;
-        if (amount <= 30000) return SETTINGS.rateTier2;
-        if (amount <= 40000) return SETTINGS.rateTier3;
-        if (amount <= 70000) return SETTINGS.rateTier4;
-        if (amount <= 150000) return SETTINGS.rateTier5;
-        if (amount <= 300000) return SETTINGS.rateTier6;
-        return SETTINGS.rateTier7;
+    function getRate(amount, term) {
+        let base;
+        if (amount <= 20000) base = SETTINGS.rateTier1;
+        else if (amount <= 30000) base = SETTINGS.rateTier2;
+        else if (amount <= 40000) base = SETTINGS.rateTier3;
+        else if (amount <= 70000) base = SETTINGS.rateTier4;
+        else if (amount <= 150000) base = SETTINGS.rateTier5;
+        else if (amount <= 300000) base = SETTINGS.rateTier6;
+        else base = SETTINGS.rateTier7;
+        return base + (SETTINGS.termAdjustments[term] || 0);
+    }
+
+    function getDocFee(amount) {
+        return SETTINGS.docFeeTiers.find(t => amount <= t.maxAmount).fee;
     }
     
     function calculateMonthlyPayment(principal, annualRate, months) {
@@ -458,27 +473,27 @@
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">
-                                    <span data-translate="customerLegalName">Business Legal Name</span> <span class="text-red-600">*</span>
+                                    <span data-translate="customerLegalName">Business Legal Name</span>
                                 </label>
-                                <input type="text" id="customerName" required class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-400">
+                                <input type="text" id="customerName" class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-400">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">
-                                    <span data-translate="customerContactName">Customer Contact Name</span> <span class="text-red-600">*</span>
+                                    <span data-translate="customerContactName">Customer Contact Name</span>
                                 </label>
-                                <input type="text" id="customerContactName" required class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-400">
+                                <input type="text" id="customerContactName" class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-400">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">
-                                    <span data-translate="customerContactEmail">Customer Contact Email</span> <span class="text-red-600">*</span>
+                                    <span data-translate="customerContactEmail">Customer Contact Email</span>
                                 </label>
-                                <input type="email" id="customerEmail" required class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-400">
+                                <input type="email" id="customerEmail" class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-400">
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">
-                                    <span data-translate="customerPhone">Customer Phone</span> <span class="text-red-600">*</span>
+                                    <span data-translate="customerPhone">Customer Phone</span>
                                 </label>
-                                <input type="tel" id="customerPhone" required class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-400" placeholder="e.g. 604-555-0100">
+                                <input type="tel" id="customerPhone" class="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-400" placeholder="e.g. 604-555-0100">
                             </div>
                         </div>
 
@@ -505,7 +520,7 @@
                                         </label>
                                         <div class="relative">
                                             <span class="absolute left-3 top-2 text-gray-500 font-medium">USD</span>
-                                            <input type="number" id="equipmentCostUSD" required min="1" step="1"
+                                            <input type="number" id="equipmentCostUSD" required min="1" step="0.01"
                                                 class="w-full pl-14 pr-4 py-2 border-2 border-gray-300 rounded-lg focus:border-blue-400"
                                                 placeholder="49768" oninput="updateCadEquivalent()">
                                         </div>
@@ -700,8 +715,7 @@
     function displayQuote() {
         const { equipmentCost, hasWarranty, warrantyCost, selectedTerms, paymentSchedule } = quoteData;
         const totalEquipmentCost = equipmentCost + (hasWarranty ? warrantyCost : 0);
-        const totalFinanced = totalEquipmentCost + SETTINGS.docFee; // Doc fee is rolled into the financed amount at Sonoma
-        const rate = getRate(totalFinanced);
+        const totalFinanced = totalEquipmentCost; // Doc fee charged with first payment, not financed
         
         let html = `
             <div class="mb-6">
@@ -756,9 +770,9 @@
                         <tbody>`;
         
         selectedTerms.forEach((term, index) => {
-            const regularPayment = calculateMonthlyPayment(totalFinanced, rate, term);
-            const deferredPayment = calculateDeferredPayment(totalFinanced, rate, term);
-            const deferred90Payment = calculateDeferred90Payment(totalFinanced, rate, term);
+            const regularPayment = calculateMonthlyPayment(totalFinanced, getRate(totalFinanced, term), term);
+            const deferredPayment = calculateDeferredPayment(totalFinanced, getRate(totalFinanced, term), term);
+            const deferred90Payment = calculateDeferred90Payment(totalFinanced, getRate(totalFinanced, term), term);
             
             html += `
                             <tr class="${index % 2 === 0 ? 'bg-gray-50' : 'bg-white'}">
@@ -935,8 +949,7 @@ ${repEmail}`;
         yPos += 10;
         
         // Payment table
-        const totalFinanced = quoteData.equipmentCost + (quoteData.warrantyCost || 0) + SETTINGS.docFee; // Doc fee is rolled into the financed amount at Sonoma
-        const rate = getRate(totalFinanced);
+        const totalFinanced = quoteData.equipmentCost + (quoteData.warrantyCost || 0); // Doc fee not financed
         
         pdf.setFontSize(11);
         setF('bold');
@@ -973,9 +986,9 @@ ${repEmail}`;
         setF('normal');
         
         quoteData.selectedTerms.forEach((term, index) => {
-            const regularPayment = calculateMonthlyPayment(totalFinanced, rate, term);
-            const deferredPayment = calculateDeferredPayment(totalFinanced, rate, term);
-            const deferred90Payment = calculateDeferred90Payment(totalFinanced, rate, term);
+            const regularPayment = calculateMonthlyPayment(totalFinanced, getRate(totalFinanced, term), term);
+            const deferredPayment = calculateDeferredPayment(totalFinanced, getRate(totalFinanced, term), term);
+            const deferred90Payment = calculateDeferred90Payment(totalFinanced, getRate(totalFinanced, term), term);
             
             if (index % 2 === 0) {
                 pdf.setFillColor(245, 245, 245);
@@ -1042,15 +1055,13 @@ ${repEmail}`;
         pdf.setFontSize(7.5);
         setF('italic');
         pdf.setTextColor(100, 100, 100);
-        pdf.text(currentLang === 'fr' ? '* Des frais d\'administration de 295 $ sont inclus dans les paiements mensuels indiqués.' : '* A $295 administration fee is included in the monthly payments quoted.', 15, yPos);
-        yPos += 4;
 
-        const disc1Text = '** CAD payments are estimated using the Bank of Canada rate of 1 USD = ' + (quoteData.fxRate || cadUsdRate).toFixed(4) + ' CAD as of ' + (quoteData.fxRateDate || 'quote date') + ' and are for reference only. The final CAD amount will be based on the posted exchange rate at time of funding.';
+        const disc1Text = '* CAD payments are estimated using the Bank of Canada rate of 1 USD = ' + (quoteData.fxRate || cadUsdRate).toFixed(4) + ' CAD as of ' + (quoteData.fxRateDate || 'quote date') + ' and are for reference only. The final CAD amount will be based on the posted exchange rate at time of funding.';
         const disc1Lines = pdf.splitTextToSize(disc1Text, 180);
         disc1Lines.forEach((line, i) => { pdf.text(line, 15, yPos + (i * 4)); });
         yPos += disc1Lines.length * 4 + 2;
 
-        const disc2Text = '*** This quote is subject to credit approval. The final financing rate and terms will be confirmed at the time of approval. Applicable taxes will be added to the financed amount.';
+        const disc2Text = '** This quote is subject to credit approval. The final financing rate and terms will be confirmed at the time of approval. Applicable taxes will be added to the financed amount.';
         const disc2Lines = pdf.splitTextToSize(disc2Text, 180);
         disc2Lines.forEach((line, i) => { pdf.text(line, 15, yPos + (i * 4)); });
         yPos += disc2Lines.length * 4 + 4;
@@ -1081,7 +1092,7 @@ ${repEmail}`;
 
 
         
-        pdf.save(`Vendor_Financing_Quote_${quoteData.customerName.replace(/\s+/g, '_')}.pdf`);
+        pdf.save(`Vendor_Financing_Quote_${quoteData.customerName ? quoteData.customerName.replace(/\s+/g, '_') : 'Generic'}.pdf`);
         } catch(err) {
             console.error('PDF generation error:', err);
             alert('PDF generation failed: ' + err.message);
